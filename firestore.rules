@@ -1,0 +1,139 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId}
+    // Fields:
+    //   - totalValue: number (required) - The total money the user has.
+    //   - totalFish: number (required) - The total number of fish caught.
+    //   - totalWeight: number (required) - The total weight of fish caught.
+    //   - currentRodLevel: number (required) - The current level of the user's fishing rod.
+    //   - hasBoat: boolean (optional) - Whether the user has built a boat.
+    //   - inventory: list (required) - Array of items.
+    //   - caughtSpeciesStats: map (required) - Map of species ID to stats.
+    //   - caughtBosses: list (required) - List of boss fish IDs caught.
+    //   - hasSeenGuide: boolean (required) - Whether the user has seen the onboarding guide.
+    //   - unlockedAchievements: list (required) - List of achievement IDs.
+    //   - seenAchievements: list (required) - List of seen achievement IDs.
+    //   - maxKPM: number (required) - Max KPM reached.
+    //   - totalPerfectCatches: number (required) - Total perfect catches.
+    //   - battleStats: map (required) - {wins, losses, draws}
+    //   - lastUpdated: string (optional, ISO 8601) - Last update timestamp.
+    //
+    // Collection: battles
+    // Document ID: {battleId}
+    // Fields:
+    //   - status: string (required) - "waiting", "starting", "active", "finished", "cancelled"
+    //   - players: list (required) - Array of player objects {uid, displayName, progress, isFinished, finishTime}
+    //   - createdAt: string (required, ISO 8601) - Creation timestamp
+    //   - startTime: string (optional, ISO 8601) - Battle start timestamp
+    //   - words: list (required) - Array of strings to type
+    //   - fishId: string (required) - The fish being caught
+    //   - winnerId: string (optional) - UID of the winner
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "%YOUR_EMAIL%" && request.auth.token.email_verified == true));
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*$");
+    }
+
+    function isValidInventoryItem(item) {
+      return item is map &&
+             item.id is string &&
+             item.name is string &&
+             item.count is number &&
+             item.value is number &&
+             item.image is string &&
+             item.description is string;
+    }
+
+    function isValidUserStats(data) {
+      let requiredFields = ['totalValue', 'totalFish', 'totalWeight', 'currentRodLevel', 'inventory', 'caughtSpeciesStats', 'caughtBosses', 'hasSeenGuide', 'unlockedAchievements', 'seenAchievements', 'maxKPM', 'totalPerfectCatches', 'battleStats'];
+      let allowedFields = ['totalValue', 'totalFish', 'totalWeight', 'currentRodLevel', 'hasBoat', 'inventory', 'caughtSpeciesStats', 'caughtBosses', 'hasSeenGuide', 'unlockedAchievements', 'seenAchievements', 'maxKPM', 'totalPerfectCatches', 'battleStats', 'lastUpdated', 'role'];
+      
+      return hasRequiredFields(data, requiredFields) &&
+             hasOnlyAllowedFields(data, allowedFields) &&
+             data.totalValue is number &&
+             data.totalFish is number &&
+             data.totalWeight is number &&
+             data.currentRodLevel is number &&
+             (!('hasBoat' in data) || data.hasBoat is bool) &&
+             data.inventory is list &&
+             data.caughtSpeciesStats is map &&
+             data.caughtBosses is list &&
+             data.hasSeenGuide is bool &&
+             data.unlockedAchievements is list &&
+             data.seenAchievements is list &&
+             data.maxKPM is number &&
+             data.totalPerfectCatches is number &&
+             data.battleStats is map &&
+             data.battleStats.wins is number &&
+             data.battleStats.losses is number &&
+             data.battleStats.draws is number &&
+             (!('lastUpdated' in data) || isValidDateString(data.lastUpdated)) &&
+             (!('role' in data) || data.role in ['admin', 'user']);
+    }
+
+    function isValidBattle(data) {
+      let requiredFields = ['status', 'players', 'createdAt', 'words', 'fishId'];
+      
+      return hasRequiredFields(data, requiredFields) &&
+             data.status in ['waiting', 'starting', 'active', 'finished', 'cancelled'] &&
+             data.players is list &&
+             data.players.size() <= 2 &&
+             isValidDateString(data.createdAt) &&
+             (!('startTime' in data) || isValidDateString(data.startTime)) &&
+             data.words is list &&
+             data.words.size() > 0 &&
+             data.fishId is string &&
+             (!('winnerId' in data) || data.winnerId is string);
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUserStats(request.resource.data) && 
+                    (request.resource.data.get('role', 'user') == 'user');
+      allow update: if isOwner(userId) && isValidUserStats(request.resource.data) && 
+                    (request.resource.data.get('role', 'user') == resource.data.get('role', 'user') || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    match /battles/{battleId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidBattle(request.resource.data);
+      allow update: if isAuthenticated() && isValidBattle(request.resource.data);
+      allow delete: if isAdmin();
+    }
+  }
+}

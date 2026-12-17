@@ -1,0 +1,100 @@
+{
+  "entities": {
+    "UserStats": {
+      "title": "UserStats",
+      "description": "The main game stats for a user.",
+      "type": "object",
+      "properties": {
+        "totalValue": { "type": "number", "description": "The total money the user has." },
+        "totalFish": { "type": "number", "description": "The total number of fish caught." },
+        "totalWeight": { "type": "number", "description": "The total weight of fish caught." },
+        "currentRodLevel": { "type": "number", "description": "The current level of the user's fishing rod." },
+        "hasBoat": { "type": "boolean", "description": "Whether the user has built a boat." },
+        "inventory": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "count": { "type": "number" },
+              "value": { "type": "number" },
+              "image": { "type": "string" },
+              "description": { "type": "string" }
+            }
+          }
+        },
+        "caughtSpeciesStats": {
+          "type": "object",
+          "description": "A map of species ID to their catch statistics."
+        },
+        "caughtBosses": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "List of IDs of boss fish caught by the user."
+        },
+        "hasSeenGuide": { "type": "boolean", "description": "Whether the user has seen the onboarding guide." },
+        "unlockedAchievements": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "List of IDs of achievements unlocked by the user."
+        },
+        "seenAchievements": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "List of IDs of achievements already seen by the user."
+        },
+        "maxKPM": { "type": "number", "description": "The maximum KPM reached by the user." },
+        "totalPerfectCatches": { "type": "number", "description": "The total number of perfect catches (100% accuracy)." },
+        "battleStats": {
+          "type": "object",
+          "properties": {
+            "wins": { "type": "number" },
+            "losses": { "type": "number" },
+            "draws": { "type": "number" }
+          },
+          "description": "The user's battle statistics."
+        },
+        "lastUpdated": { "type": "string", "format": "date-time" }
+      },
+      "required": ["totalValue", "totalFish", "totalWeight", "currentRodLevel", "inventory", "caughtSpeciesStats", "caughtBosses", "hasSeenGuide", "unlockedAchievements", "seenAchievements", "maxKPM", "totalPerfectCatches", "battleStats"]
+    },
+    "Battle": {
+      "title": "Battle",
+      "description": "A real-time battle between two players.",
+      "type": "object",
+      "properties": {
+        "status": { "type": "string", "enum": ["waiting", "starting", "active", "finished", "cancelled"] },
+        "players": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "uid": { "type": "string" },
+              "displayName": { "type": "string" },
+              "progress": { "type": "number" },
+              "isFinished": { "type": "boolean" },
+              "finishTime": { "type": "number" }
+            }
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "startTime": { "type": "string", "format": "date-time" },
+        "words": { "type": "array", "items": { "type": "string" } },
+        "fishId": { "type": "string" },
+        "winnerId": { "type": "string" }
+      },
+      "required": ["status", "players", "createdAt", "words", "fishId"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserStats",
+      "description": "The game data for a specific user."
+    },
+    "/battles/{battleId}": {
+      "schema": "Battle",
+      "description": "A real-time battle session."
+    }
+  }
+}
